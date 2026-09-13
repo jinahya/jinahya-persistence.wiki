@@ -1,1 +1,89 @@
-Welcome to the jinahya-persistence wiki!
+# jinahya-persistence
+
+`jinahya-persistence` is a small multi-module toolkit that complements **Jakarta Persistence 3.2**. It does not wrap
+the specification, replace a provider, or introduce a repository abstraction. Each module adds one narrow thing that
+Jakarta Persistence leaves to the application: transaction and metamodel helpers, mapping building blocks (attribute
+converters, stable enum discriminators, colour mapped superclasses), application-level attribute encryption, and
+test-support base classes.
+
+Everything is written against the specification API only. No module has a compile-time or runtime dependency on
+Hibernate ORM or EclipseLink; the build exercises both.
+
+## Project snapshot
+
+| Item | Value |
+| --- | --- |
+| Maven coordinates (aggregator) | `io.github.jinahya:jinahya-persistence` (`pom`) |
+| Latest release | `0.5.4` |
+| Current source version | `0.5.5-SNAPSHOT` |
+| Base package | `com.github.jinahya.persistence` |
+| Java main source/target/release | `21` |
+| Java test source/target/release | `25` |
+| Build JDK requirement | JDK `25` (CI uses Temurin 25) |
+| Parent POM | `io.github.jinahya:jinahya-parent:1.0.9` |
+| Platform | Jakarta EE 11 (`jakarta.platform:jakarta.jakartaee-bom:11.0.0`) |
+| License | Apache License 2.0 |
+
+## Modules
+
+| Module | Package | What it is for |
+| --- | --- | --- |
+| [[Persistence Utils]] (`jinahya-persistence-utils`) | `com.github.jinahya.persistence`, `…​.metamodel` | Resource-level transaction wrappers, JDBC `Connection` unwrapping, reflective read/write of a metamodel `Attribute` |
+| [[Attribute Converters]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | `String`-backed converters, joined-list converters, converter composition |
+| [[Attribute Enums]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | Enums whose persisted value is independent of `name()` and `ordinal()` |
+| [[Colour Mapped Superclasses]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more.color` | CSS Color 4 / 5 colour models as `@MappedSuperclass`es |
+| [[Attribute Encryption]] (`jinahya-persistence-crypto`) | `com.github.jinahya.persistence.crypto` | Encrypting selected entity attributes at rest, through entity callbacks |
+| [[Test Support]] (`jinahya-persistence-test-utils`, `jinahya-persistence-more-test`) | `…​.test.util`, `…​.more.test` | Randomizer / instantiator / persister SPIs, and abstract JUnit bases for converters and attribute enums |
+
+`coverage-report-aggregated` is a build-only module; it aggregates every module's JaCoCo data and is not an artifact
+anyone depends on.
+
+### Published artifacts
+
+All modules except `jinahya-persistence-test-utils` are on Maven Central at `0.5.4`.
+
+| Artifact | On Central |
+| --- | --- |
+| `io.github.jinahya:jinahya-persistence-utils` | `0.5.4` |
+| `io.github.jinahya:jinahya-persistence-more` | `0.5.4` |
+| `io.github.jinahya:jinahya-persistence-crypto` | `0.5.4` |
+| `io.github.jinahya:jinahya-persistence-more-test` | `0.5.4` |
+| `io.github.jinahya:jinahya-persistence-test-utils` | not published |
+
+## Dependency shape
+
+Two properties hold across the whole reactor and are worth relying on:
+
+* **`compile` scope appears exactly once** — `-crypto` on `-utils`. Every other dependency of every module is
+  `provided`, so adding one of these artifacts to a project pulls in nothing the project did not ask for.
+* **Nothing is `runtime`-scoped.** Where a runtime implementation is needed — a persistence provider, a validation
+  provider, a JDBC driver — the module leaves the choice to the consumer.
+
+Every `jakarta.*` version comes from the Jakarta EE umbrella BOM and is therefore absent from the POMs. See
+[[Build and Profiles]].
+
+## Installation
+
+```xml
+<dependency>
+  <groupId>io.github.jinahya</groupId>
+  <artifactId>jinahya-persistence-more</artifactId>
+  <version><!-- released version --></version>
+</dependency>
+```
+
+Depend on the individual module you need; the aggregator is a `pom` and is not meant to be imported. Because the
+modules' own dependencies are `provided`, your project supplies `jakarta.persistence-api`,
+`jakarta.validation-api`, and a provider itself.
+
+## Where to go next
+
+* [[Getting Started]] — the shortest useful example from each module
+* [[Build and Profiles]] — Jakarta EE alignment, the profile axes, and how to build against both providers
+* [[Naming Conventions]] — what the leading underscores in the type names mean
+* [[Known Limitations]] — what each module deliberately does not do
+
+---
+
+*This wiki documents the working tree of the `jinahya-persistence` repository. Where a statement is version-sensitive
+it names the version it was written against.*
