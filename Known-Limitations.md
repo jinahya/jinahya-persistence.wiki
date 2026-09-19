@@ -15,25 +15,58 @@ What each module deliberately does not do, and where the sharp edges are. Nothin
 
 ## `jinahya-persistence-utils`
 
-* `applyUnwrappedConnection` **does not close** the connection it hands to the function, and accepts (with a
-  `WARNING`) a manager not joined to a transaction.
-* On the Hibernate fallback route, acquisition and application happen in one step, so a function that throws *there*
-  is wrapped in a `RuntimeException` rather than propagated unchanged. On the primary route it propagates unchanged.
-* `__EntityManagerUtils.getIdentifier(EntityManager, Object)` is `@Deprecated(forRemoval = true)`.
+* The connection handed to `applyUnwrappedConnection` / `acceptUnwrappedConnection` is **only borrowed**: it is not
+  closed here, and the function must not close it, commit or roll back on it, or keep it beyond its own return.
+* A manager not joined to a transaction is accepted, with a `WARNING` — and a provider is free to hand out no
+  connection at all outside one. EclipseLink's `null` in that case becomes a `PersistenceException`.
+* Both providers wrap whatever the function throws. The wrapper is peeled back off and the function's own throwable
+  rethrown, so a caller can catch by type; a failure of the *acquisition* still surfaces as the provider's exception.
+* The transaction wrappers drive a **resource-local** transaction only. A container-managed JTA entity manager
+  rejects `getTransaction()` with an `IllegalStateException` before any of this can help.
 * Type lookups (`__ManagedTypeUtils`, `__EntityTypeUtils`) are **not cached**, on purpose — a cache keyed by class
   alone would answer from the wrong persistence unit and would pin classes for the life of the JVM.
-* `__AttributeUtils` keeps one deliberate cache, of resolved setters, keyed by `(class, attribute)`. Its entries —
-  and so the classes they name — live as long as the class holding the map.
+* `__AttributeUtils` keeps one deliberate cache, of resolved setters: a `ClassValue` per runtime class, keyed by
+  attribute *name*. Both halves of that key are load-bearing — see [[Persistence Utils]].
+* `__EntityManagerUtils.getIdentifier(EntityManager, Object)` — carried `@Deprecated(forRemoval = true)` in the
+  working tree, and is now **removed**. Use `__EntityManagerFactoryUtils.getIdentifier(EntityManagerFactory, Object)`
+  with the manager's factory.
 
 ## `jinahya-persistence-more` — converters
 
-* `__StringAttributeConverter.OfFloat` / `OfDouble` round-trip through `BigDecimal`, which is **not bit-exact for
-  every value**, and **`-0.0` reads back as `0.0`**. `NaN` and the infinities are special-cased and do round-trip.
+* **The package moved in `0.5.5`** (`…more` → `…more.converter`) and `__StringAttributeConverter` became an
+  interface. A converter named in `persistence.xml` or in `@Convert` has to be renamed; see
+  [Upgrading to 0.5.5](Attribute-Converters#upgrading-to-055).
+* `__NumberStringAttributeConverters.OfFloat` / `OfDouble` round-trip through `BigDecimal`, which is **not bit-exact
+  for every value**, and **`-0.0` reads back as `0.0`**. `NaN` and the infinities are special-cased and do
+  round-trip.
+* **No converter auto-applies.** Every concrete one declares `autoApply = false`, so a `@Convert` or a
+  `persistence.xml` entry is required — deliberately, since the `java.time` types the provider already maps would
+  otherwise change columns by accident.
+* The temporal converters are only as lossless as what reads the column back: a `DateTimeFormatter` given to one
+  which drops a field the type carries makes the round trip fail, or quietly return a different value.
+* **There is no converter for `TemporalAmount` itself**, and there cannot be: `"P2D"` is a valid `Duration` *and* a
+  valid `Period`, and a column alone does not say which type wrote it.
+* `Month` and `ZoneOffset` have no converter — neither declares the `parse(CharSequence)` the read defaults to.
+* A *lenient* `Y`/`N` converter is a sibling of its strict counterpart, not a subtype: code holding a strict one is
+  entitled to the `IllegalArgumentException` it promises.
 * `__JoinedStringAttributeConverter` **cannot distinguish an empty list from a list holding one empty element**;
   both write an empty column value, which reads back as the latter.
 * An empty delimiter is rejected. An element converting to `null`, to a value containing the delimiter, or to a
   joined form that does not split back identically, is rejected on write rather than silently corrupted.
 * None of the abstract bases carries `@Converter`; a concrete subclass has to declare it.
+
+## `jinahya-persistence-more` — self-referencing entities
+
+* The interface describes a **view**, not a mapping: nothing declared on `__SelfReferencing` reaches an implementing
+  entity's own accessors, so a property-access entity has to write its own `@Transient`.
+* **A marked *field* read on an uninitialized proxy answers `null`** — indistinguishable from a root — because
+  reading a field does not trigger the initialization an accessor would. Mark the accessor, or implement
+  `getHierarchyParent()` directly, where that matters.
+* `parentOf` throws `IllegalStateException` when the class tree carries no `@__SelfReferencingParent` member, or more
+  than one. The mark is found by annotation, never by name.
+* `@__SelfReferencingOrdinal` must be typed `Integer`, not `int`: `null` means "this type does not order its
+  siblings", which `0` cannot express.
+* Do not put `@Column` on the marked parent member — Hibernate rejects the mapping.
 
 ## `jinahya-persistence-more` — attribute enums
 

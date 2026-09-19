@@ -3,11 +3,14 @@
 `jinahya-persistence` is a small multi-module toolkit that complements **Jakarta Persistence 3.2**. It does not wrap
 the specification, replace a provider, or introduce a repository abstraction. Each module adds one narrow thing that
 Jakarta Persistence leaves to the application: transaction and metamodel helpers, mapping building blocks (attribute
-converters, stable enum discriminators, colour mapped superclasses), application-level attribute encryption, and
-test-support base classes.
+converters, stable enum discriminators, self-referencing hierarchies, colour mapped superclasses), application-level
+attribute encryption, and test-support base classes.
 
 Everything is written against the specification API only. No module has a compile-time or runtime dependency on
 Hibernate ORM or EclipseLink; the build exercises both.
+
+> **This wiki documents the working tree (`0.5.5-SNAPSHOT`), not the latest release.** The published `0.5.4`
+> artifacts are a different shape — see [Published artifacts](#published-artifacts).
 
 ## Project snapshot
 
@@ -28,27 +31,36 @@ Hibernate ORM or EclipseLink; the build exercises both.
 
 | Module | Package | What it is for |
 | --- | --- | --- |
-| [[Persistence Utils]] (`jinahya-persistence-utils`) | `com.github.jinahya.persistence`, `…​.metamodel` | Resource-level transaction wrappers, JDBC `Connection` unwrapping, reflective read/write of a metamodel `Attribute` |
-| [[Attribute Converters]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | `String`-backed converters, joined-list converters, converter composition |
+| [[Persistence Utils]] (`jinahya-persistence-utils`) | `com.github.jinahya.persistence`, `….metamodel` | Resource-level transaction wrappers, the underlying JDBC `Connection`, reflective read/write of a metamodel `Attribute` |
+| [[Attribute Converters]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more.converter` | Converter contracts on two axes, plus ready-made converters for numbers, `java.time` values, `Y`/`N` flags and joined lists |
 | [[Attribute Enums]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | Enums whose persisted value is independent of `name()` and `ordinal()` |
+| [[Self-Referencing Entities]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | The view of an entity's position within a hierarchy of its own type |
 | [[Colour Mapped Superclasses]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more.color` | CSS Color 4 / 5 colour models as `@MappedSuperclass`es |
 | [[Attribute Encryption]] (`jinahya-persistence-crypto`) | `com.github.jinahya.persistence.crypto` | Encrypting selected entity attributes at rest, through entity callbacks |
-| [[Test Support]] (`jinahya-persistence-test-utils`, `jinahya-persistence-more-test`) | `…​.test.util`, `…​.more.test` | Randomizer / instantiator / persister SPIs, and abstract JUnit bases for converters and attribute enums |
+| [[Test Support]] (`jinahya-persistence-test-utils`, `jinahya-persistence-more-test`) | `….test.util`, `….more.test` | Randomizer / instantiator / persister SPIs, and abstract JUnit bases for converters and attribute enums |
 
 `coverage-report-aggregated` is a build-only module; it aggregates every module's JaCoCo data and is not an artifact
 anyone depends on.
 
+Only `jinahya-persistence-crypto` depends on another module in the reactor (`-utils`, at `compile`);
+`-more-test` depends on `-more` at `provided`. Everything else is independent.
+
 ### Published artifacts
 
-All modules except `jinahya-persistence-test-utils` are on Maven Central at `0.5.4`.
+| Artifact | On Central | Note |
+| --- | --- | --- |
+| `io.github.jinahya:jinahya-persistence-utils` | `0.5.4` | released as `JinahyaEntityManagerUtils` &c.; the `__`-prefixed API described here is unreleased |
+| `io.github.jinahya:jinahya-persistence-more` | `0.5.4` | released without the `converter`, `color` (beyond RGB/RGBA) and self-referencing work described here |
+| `io.github.jinahya:jinahya-persistence-crypto` | `0.5.4` | |
+| `io.github.jinahya:jinahya-persistence-more-test` | `0.5.4` | |
+| `io.github.jinahya:jinahya-persistence-test-utils` | not published | new since `0.5.4` |
 
-| Artifact | On Central |
-| --- | --- |
-| `io.github.jinahya:jinahya-persistence-utils` | `0.5.4` |
-| `io.github.jinahya:jinahya-persistence-more` | `0.5.4` |
-| `io.github.jinahya:jinahya-persistence-crypto` | `0.5.4` |
-| `io.github.jinahya:jinahya-persistence-more-test` | `0.5.4` |
-| `io.github.jinahya:jinahya-persistence-test-utils` | not published |
+`jinahya-persistence-mapped` and `jinahya-persistence-mapped-test` were published up to `0.5.4` and **no longer
+exist**; so do the JSON converters and the `more.entity_relationships` and `more.location` packages. Nothing in this
+wiki describes them.
+
+Within the working tree, the one rename to plan for is the converter package — see
+[Upgrading to 0.5.5](Attribute-Converters#upgrading-to-055).
 
 ## Dependency shape
 

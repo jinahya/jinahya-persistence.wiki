@@ -21,8 +21,12 @@ Every module is independent; pick the one you need. All of them target Jakarta P
 </dependency>
 ```
 
-Available artifacts: `jinahya-persistence-utils`, `-more`, `-crypto`, `-more-test`. See [[Home]] for the current
-released version. `jinahya-persistence-test-utils` is not published to Maven Central.
+Available artifacts: `jinahya-persistence-utils`, `-more`, `-crypto`, `-more-test`.
+`jinahya-persistence-test-utils` is not published to Maven Central.
+
+> **The examples below describe the working tree (`0.5.5-SNAPSHOT`).** The published `0.5.4` artifacts carry an
+> older API — `-utils` under `Jinahya…` type names, `-more` without the `converter` package. See
+> [Published artifacts](Home#published-artifacts).
 
 Because each module's own dependencies are `provided`, your build supplies the specification APIs it uses:
 
@@ -77,6 +81,8 @@ public enum Status implements __AttributeEnum.__OfInteger<Status> {
     private final Integer attributeValue;
 }
 
+import com.github.jinahya.persistence.more.converter.__AttributeEnumConverter;
+
 @Converter(autoApply = true)                                 // the annotation is yours to declare
 public class StatusConverter extends __AttributeEnumConverter.__OfInteger<Status> {
 
@@ -91,6 +97,8 @@ Renaming `ACTIVE`, or reordering the constants, no longer changes what is in the
 ## Store a list in one column
 
 ```java
+import com.github.jinahya.persistence.more.converter.__JoinedStringAttributeConverter;
+
 @Converter(autoApply = false)
 public class TagsConverter extends __JoinedStringAttributeConverter.__OfStrings {
 
@@ -100,7 +108,49 @@ public class TagsConverter extends __JoinedStringAttributeConverter.__OfStrings 
 }
 ```
 
+## Store a `java.time` value as text
+
+The ready-made converters are concrete and public, so a column which has to hold ISO-8601 text needs no class of your
+own — only `@Convert`, since every one of them is `autoApply = false`:
+
+```java
+@Convert(converter = __TemporalAccessorStringAttributeConverters.OfZonedDateTime.class)
+@Column(name = "starts_at", nullable = false)
+private ZonedDateTime startsAt;          // 2026-09-19T14:33+09:00[Asia/Seoul]
+```
+
+Reach for one deliberately: the provider already maps `LocalDate`, `Instant` and friends to real date/time columns.
+The cases which earn a converter are a type the provider does not map (`Year`, `YearMonth`, `MonthDay`), a
+`ZonedDateTime` whose zone id no `TIMESTAMP` column can hold, or a column shared with a system which reads ISO-8601.
+
+There is the same for `Duration`/`Period` (`__TemporalAmountStringAttributeConverters`), for numbers stored as exact
+decimal text (`__NumberStringAttributeConverters`), and for a legacy `'Y'`/`'N'` flag
+(`__BooleanYnAttributeConverters`).
+
 See [[Attribute Converters]].
+
+## Walk a hierarchy of one entity type
+
+```java
+@Entity
+public class Category implements __SelfReferencing<Category> {
+
+    @__SelfReferencingParent
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "hierarchy_parent_id")
+    private Category parent;
+
+    @Nullable
+    @Transient
+    @Override
+    public Category getHierarchyParent() {
+        return __SelfReferencingUtils.parentOf(this);        // finds the member by its mark, not by name
+    }
+}
+```
+
+An entity whose own accessor already comes out as `getHierarchyParent()` implements the interface directly and never
+goes near reflection. See [[Self-Referencing Entities]].
 
 ## Map a colour
 

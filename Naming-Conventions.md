@@ -16,10 +16,12 @@ Examples of each:
 
 * `__EntityManagerUtils`, `__AttributeEnum`, `__EncryptedAttribute`, `__MappedRgba`, `__Randomizer` — the public
   surface.
-* `___HibernateUtils` (package-private, reflective), `___Utils` / `___Base` (package-private test-utils internals),
-  `___MappedColor` / `___MappedHueColor` (public, but abstract roots that map no column of their own, or only the
-  one their subtypes share), `___MappedColorUtils` (the conversions the mapped classes delegate to), and the nested
-  randomizer flavors `___OfPodam`, `___OfInstancio`, `___OfEasyRandom`, `___OfFixtureMonkey`.
+* `___Utils` (a package-private internal, one per package that needs one: reflective member lookup in `more`,
+  static-factory lookup in `more.converter`, locate-and-instantiate in `test.util`), `___PersistenceUtils`
+  (package-private, in `test.util`), `___MappedColor` / `___MappedHueColor` (public, but abstract roots that map no
+  column of their own, or only the one their subtypes share), `___MappedColorUtils` (the conversions the mapped
+  classes delegate to), and the nested randomizer flavors `___OfPodam`, `___OfInstancio`, `___OfEasyRandom`,
+  `___OfFixtureMonkey`.
 * `_SecretEntity`, `_GuardedEntity`, `_RgbaEntity`, `_EncryptionManager`, `_SampleStringAttributeEnum` — fixtures.
 
 So `___` does **not** reliably mean "package-private": `___MappedColor` is public and is the root of the whole colour
@@ -29,11 +31,20 @@ subclass of it, or you call a `__` type that delegates to it.
 Nested types inside a `__` type follow the same idea one level down, which is why the randomizer flavors carry three
 underscores while their enclosing class carries two.
 
-Not every nested type is prefixed. Inside `__StringAttributeConverter`, the concrete leaves are plain
-`OfBigDecimal`, `OfInteger`, `OfLong`, `OfFloat`, `OfDouble`, and inside `__SecureAttributeConveter` they are
-`OfBytes` and `OfString`. Elsewhere the same idea is spelled `__OfString`, `__OfInteger`, `__OfLong`
-(`__AttributeEnum`, `__AttributeEnumConverter`) and `__OfStrings` (`__JoinedStringAttributeConverter`). The
-inconsistency is real; go by what the javadoc shows.
+Not every nested type is prefixed, and the split is close to meaningful. A **concrete, registrable** converter is
+plain: `OfBigDecimal`, `OfInteger`, `OfLong`, `OfFloat`, `OfDouble` in `__NumberStringAttributeConverters`,
+`OfInstant`, `OfLocalDate`, … in `__TemporalAccessorStringAttributeConverters`, `OfDuration` / `OfPeriod`,
+`OfCharacter` / `OfString` and their `…Lenient` siblings — and `OfBytes` / `OfString` inside
+`__SecureAttributeConveter`. An **abstract** nested type carries the prefix: `__OfString`, `__OfNumber`,
+`__OfInteger`, `__OfLong` (`__AttributeEnum`, `__AttributeEnumConverter`) and `__OfStrings`
+(`__JoinedStringAttributeConverter`). It is a tendency rather than a rule; go by what the javadoc shows.
+
+### The `…Converters` holders
+
+In `more.converter`, a *singular* name is the abstract contract and a *plural* one is the holder of the concrete
+converters for that family — `__NumberStringAttributeConverter` against `__NumberStringAttributeConverters`, and
+likewise for the two temporal families. A holder is `final`, non-instantiable, and carries nothing but the nested
+converters.
 
 ### Why the prefixes exist at all
 
@@ -50,6 +61,12 @@ type carries a matching Sonar suppression, so the analyzer stays quiet about it:
 
 `java:S114` is used for interfaces and `java:S100` for methods (the codec methods in
 `__EncryptionServiceUtils`, named `int_4`, `uuid_16`, `string_`).
+
+### Annotations
+
+The same `__` prefix is used for the annotations this project defines — `@__EncryptedAttribute`,
+`@__EncryptedEntity`, `@__SelfReferencingParent`, `@__SelfReferencingOrdinal` — so a mark of this library's is
+visible as one next to the `jakarta.persistence` annotations it sits beside.
 
 ## Trailing double underscores on attribute names
 

@@ -1,13 +1,15 @@
 # Attribute Enums
 
 **Artifact:** `io.github.jinahya:jinahya-persistence-more`
-**Package:** `com.github.jinahya.persistence.more`
+**Packages:** `com.github.jinahya.persistence.more` (the enum side), `….more.converter` (the converter)
 
 An enum constant declares the value actually written to the database, so the persisted form does not depend on
 `Enum.name()` or, worse, on `Enum.ordinal()`. Constants can then be renamed or reordered without a migration.
 
-Three types are involved: the interface `__AttributeEnum`, the converter base `__AttributeEnumConverter`, and the
-lookup helper `__AttributeEnumUtils`.
+Three types are involved: the interface `__AttributeEnum` and the lookup helper `__AttributeEnumUtils`, both in
+`com.github.jinahya.persistence.more`, and the converter base `__AttributeEnumConverter`, which lives with the other
+converters in `com.github.jinahya.persistence.more.converter` — **it moved there in 0.5.5**; see
+[Upgrading to 0.5.5](Attribute-Converters#upgrading-to-055).
 
 ## `__AttributeEnum<SELF, ATTRIBUTE>`
 
@@ -57,7 +59,9 @@ not behave under that contract the way a discriminator has to:
 
 ## `__AttributeEnumConverter<E, ATTRIBUTE>`
 
-An abstract `AttributeConverter<E, ATTRIBUTE>`. A subclass only names its enum class; the conversion is
+In `com.github.jinahya.persistence.more.converter`. An abstract `AttributeConverter<E, ATTRIBUTE>`; all four nested
+types are abstract, and not registrable, because a converter has to name its enum class and that class belongs to the
+consumer. A subclass only names its enum class; the conversion is
 `attributeValue()` on the way out and a lookup of the constant carrying that value on the way in.
 
 | Class | Constructor |

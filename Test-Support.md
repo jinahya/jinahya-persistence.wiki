@@ -18,7 +18,9 @@ Because the helpers live in `src/main`, the scope of a testing library becomes a
 * `-test-utils` needs no testing library at all in `src/main`; the randomization engines are its subject matter, and
   all are `provided`.
 
-`jinahya-persistence-test-utils` is **not published to Maven Central**.
+`jinahya-persistence-test-utils` is **not published to Maven Central**; it does not exist in the released `0.5.4`
+at all. `jinahya-persistence-more-test` is published, but the `0.5.4` release predates the converter package these
+bases are now typed against.
 
 ---
 
@@ -142,21 +144,28 @@ converter. A subclass names the converter and the two types it converts between,
 __AttributeConverterTestCase.of(attribute, dbData)
 ```
 
-Assertions are driven as JUnit `@TestTemplate`s through
-`__ConvertToDatabaseColumnTestInvocationContextProvider` / `__ConvertToEntityAttributeTestInvocationContextProvider`.
+The two assertions —
+`convertToDatabaseColumn_ResultEqualsToExpectedDbData_GivenAttribute(testCase)` and
+`convertToEntityAttribute_ResultEqualsToExpectedAttribute_GivenDbData(testCase)` — are `protected` and, as of the
+working tree, **carry no `@TestTemplate`**: a subclass calls them from its own `@Test` or `@ParameterizedTest`
+methods. The invocation-context providers
+(`__ConvertToDatabaseColumnTestInvocationContextProvider` / `__ConvertToEntityAttributeTestInvocationContextProvider`)
+are still there, and a subclass which registers one drives those methods as templates instead; nothing here registers
+one for you.
 
-Specializations for the `String`-valued converters:
+Specializations for the `String`-valued converters, both typed against the `…more.converter` interfaces:
 
-* `__StringAttributeConverter_Test<C, X>`
+* `__StringAttributeConverter_Test<C extends __StringAttributeConverter<X>, X>` — the base every `String`-column
+  converter test extends, the number, temporal and `Y`/`N` families included
 * `__JoinedStringAttributeConverter_Test<CONVERTER, …>`
 
 ## Attribute enums
 
 | Class | What it verifies |
 | --- | --- |
-| `__AttributeEnum_Test<ENUM, ATTRIBUTE>` | no `null` and no duplicate attribute values |
+| `__AttributeEnum_Test<ENUM, ATTRIBUTE>` | no `null` and no duplicate attribute values — two real `@Test` methods a subclass inherits |
 | `__AttributeEnum_Test.__OfStringTest<E>` | the same, for a `String`-valued enum |
-| `__AttributeEnumConverter_Test<…>` | the above, and round-trips every constant through its converter |
+| `__AttributeEnumConverter_Test<…>` | the above, and round-trips every constant through its converter, in two `@Nested` classes (`ConvertToDatabaseColumnTest`, `ConvertToEntityAttributeTest`) |
 | `__AttributeEnumConverter_Test.__OfStringTest<…>` | the same, for a `String`-valued enum |
 
 `__AttributeEnum_TestUtils` offers the same traversals, including random constant selection, to tests which do not
