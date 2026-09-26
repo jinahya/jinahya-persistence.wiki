@@ -1,11 +1,15 @@
 # Colour Mapped Superclasses
 
 **Artifact:** `io.github.jinahya:jinahya-persistence-more`
-**Package:** `com.github.jinahya.persistence.more.color`
+**Package:** `com.github.jinahya.persistence.more.colormodel`
 
 Abstract `@MappedSuperclass`es for colours, of several colour models, sharing one way of addressing their components.
 Everything here is derived from [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4/) and
 [Level 5](https://www.w3.org/TR/css-color-5/); each class and conversion method links the section it implements.
+
+> **Renamed in the working tree (`0.5.5-SNAPSHOT`).** The package was `…more.color` and is now `…more.colormodel` —
+> naming what it holds, which is colour *models*, alongside `temporalinterval` and `orderedrange`. Every class keeps
+> its name, its columns and its behaviour, so the upgrade is an import to edit and nothing more.
 
 ## The hierarchy
 
