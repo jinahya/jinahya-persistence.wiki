@@ -16,12 +16,14 @@ Examples of each:
 
 * `__EntityManagerUtils`, `__AttributeEnum`, `__EncryptedAttribute`, `__MappedRgba`, `__Randomizer` — the public
   surface.
-* `___Utils` (a package-private internal, one per package that needs one: reflective member lookup in `more`,
-  static-factory lookup in `more.converter`, locate-and-instantiate in `test.util`), `___PersistenceUtils`
-  (package-private, in `test.util`), `___MappedColor` / `___MappedHueColor` (public, but abstract roots that map no
-  column of their own, or only the one their subtypes share), `___MappedColorUtils` (the conversions the mapped
-  classes delegate to), and the nested randomizer flavors `___OfPodam`, `___OfInstancio`, `___OfEasyRandom`,
-  `___OfFixtureMonkey`.
+* `___Utils` (a package-private internal, one per package that needs one: reflective member lookup and metamodel
+  plumbing in `more`, static-factory lookup in `more.converter`, locate-and-instantiate in `test.util`),
+  `___PersistenceUtils` (package-private, in `test.util`), `___MappedColor` / `___MappedHueColor` (public, but
+  abstract roots that map no column of their own, or only the one their subtypes share), `___MappedColorUtils` (the
+  conversions the mapped classes delegate to), `___TemporalInterval` / `___DiscreteInterval` /
+  `___MappedTemporalInterval` and `___OrderedRange` (the same idea again: the generic roots a consumer reaches
+  through a `__Mapped…` subclass), and the nested randomizer flavors `___OfPodam`, `___OfInstancio`,
+  `___OfEasyRandom`, `___OfFixtureMonkey`.
 * `_SecretEntity`, `_GuardedEntity`, `_RgbaEntity`, `_EncryptionManager`, `_SampleStringAttributeEnum` — fixtures.
 
 So `___` does **not** reliably mean "package-private": `___MappedColor` is public and is the root of the whole colour

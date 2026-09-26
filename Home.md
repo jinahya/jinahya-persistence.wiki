@@ -34,8 +34,10 @@ Hibernate ORM or EclipseLink; the build exercises both.
 | [[Persistence Utils]] (`jinahya-persistence-utils`) | `com.github.jinahya.persistence`, `….metamodel` | Resource-level transaction wrappers, the underlying JDBC `Connection`, reflective read/write of a metamodel `Attribute` |
 | [[Attribute Converters]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more.converter` | Converter contracts on two axes, plus ready-made converters for numbers, `java.time` values, `Y`/`N` flags and joined lists |
 | [[Attribute Enums]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | Enums whose persisted value is independent of `name()` and `ordinal()` |
-| [[Self-Referencing Entities]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | The view of an entity's position within a hierarchy of its own type |
+| [[Self-Referencing Entities]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more` | The view of an entity's position within a hierarchy of its own type, ordered or not |
 | [[Colour Mapped Superclasses]] (`jinahya-persistence-more`) | `com.github.jinahya.persistence.more.color` | CSS Color 4 / 5 colour models as `@MappedSuperclass`es |
+| [[Temporal Intervals]] (`jinahya-persistence-more`) | `….more.temporalinterval` | `[start, end)` on a temporal axis, one class per `java.time` point type, each measuring its own length |
+| [[Ordered Ranges]] (`jinahya-persistence-more`) | `….more.orderedrange` | A range over anything `Comparable`, carrying the open/closed bound of each end as data |
 | [[Attribute Encryption]] (`jinahya-persistence-crypto`) | `com.github.jinahya.persistence.crypto` | Encrypting selected entity attributes at rest, through entity callbacks |
 | [[Test Support]] (`jinahya-persistence-test-utils`, `jinahya-persistence-more-test`) | `….test.util`, `….more.test` | Randomizer / instantiator / persister SPIs, and abstract JUnit bases for converters and attribute enums |
 
@@ -50,7 +52,7 @@ Only `jinahya-persistence-crypto` depends on another module in the reactor (`-ut
 | Artifact | On Central | Note |
 | --- | --- | --- |
 | `io.github.jinahya:jinahya-persistence-utils` | `0.5.4` | released as `JinahyaEntityManagerUtils` &c.; the `__`-prefixed API described here is unreleased |
-| `io.github.jinahya:jinahya-persistence-more` | `0.5.4` | released without the `converter`, `color` (beyond RGB/RGBA) and self-referencing work described here |
+| `io.github.jinahya:jinahya-persistence-more` | `0.5.4` | released without the `converter`, `temporalinterval`, `orderedrange`, `color` (beyond RGB/RGBA) and self-referencing work described here |
 | `io.github.jinahya:jinahya-persistence-crypto` | `0.5.4` | |
 | `io.github.jinahya:jinahya-persistence-more-test` | `0.5.4` | |
 | `io.github.jinahya:jinahya-persistence-test-utils` | not published | new since `0.5.4` |
@@ -59,8 +61,14 @@ Only `jinahya-persistence-crypto` depends on another module in the reactor (`-ut
 exist**; so do the JSON converters and the `more.entity_relationships` and `more.location` packages. Nothing in this
 wiki describes them.
 
-Within the working tree, the one rename to plan for is the converter package — see
-[Upgrading to 0.5.5](Attribute-Converters#upgrading-to-055).
+Two changes within the working tree need a call site edited:
+
+* the converter package moved — see [Upgrading to 0.5.5](Attribute-Converters#upgrading-to-055);
+* sibling ordering left `__SelfReferencing` for `__SelfReferencingOrdered` — see
+  [What changed](Self-Referencing-Entities#what-changed-in-055).
+
+`more.temporalinterval` and `more.orderedrange` are wholly new; they were briefly named `more.interval` and
+`more.range` before being renamed for what bounds them.
 
 ## Dependency shape
 

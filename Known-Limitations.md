@@ -54,6 +54,14 @@ What each module deliberately does not do, and where the sharp edges are. Nothin
 * An empty delimiter is rejected. An element converting to `null`, to a value containing the delimiter, or to a
   joined form that does not split back identically, is rejected on write rather than silently corrupted.
 * None of the abstract bases carries `@Converter`; a concrete subclass has to declare it.
+* The `…LongAttributeConverters` families are short on purpose, and the omissions are not oversights:
+  `LocalDateTime` is a pair rather than a coordinate and the obvious flattening overflows a `long` outside roughly
+  1678–2262; `Instant.toEpochMilli()` is lossy below a millisecond; `OffsetDateTime` and `ZonedDateTime` carry an
+  offset or zone no single number holds. `Period` has no numeric form that orders.
+* `__TemporalAmountLongAttributeConverters.OfDuration` **throws `ArithmeticException` past ±292 years** —
+  `Duration.toNanos()` overflows. Use the string converter where a value can be that large.
+* A subclass of `__TemporalAccessorLongAttributeConverter` which supplies a **non-monotonic or lossy** pair of
+  functions produces a column which compares wrongly, silently. Nothing checks the contract.
 
 ## `jinahya-persistence-more` — self-referencing entities
 
@@ -64,9 +72,25 @@ What each module deliberately does not do, and where the sharp edges are. Nothin
   `getHierarchyParent()` directly, where that matters.
 * `parentOf` throws `IllegalStateException` when the class tree carries no `@__SelfReferencingParent` member, or more
   than one. The mark is found by annotation, never by name.
-* `@__SelfReferencingOrdinal` must be typed `Integer`, not `int`: `null` means "this type does not order its
-  siblings", which `0` cannot express.
+* **Both marks are required** of the types which carry them, as of `0.5.5`. A missing `@__SelfReferencingOrdinal` on
+  an `__SelfReferencingOrdered` type is a broken implementation and fails; it no longer means "does not order its
+  siblings", which is now said by implementing `__SelfReferencing` alone.
+* `@__SelfReferencingOrdinal` may be typed `int` or `Integer`, and **`int` is the trap**: it cannot be unassigned, so
+  a forgotten ordinal reads `0` and silently jumps the instance ahead of every sibling placed on purpose. Prefer
+  `Integer` with `@NotNull`.
+* **The ordinal is not globally comparable.** It orders one sibling group; sorting a flat result by it compiles,
+  looks right, and interleaves instances from unrelated parents. Nothing makes two siblings' ordinals distinct
+  either — add a unique constraint and order by a tiebreak.
+* **The ordinal belongs to the relationship.** Reparenting an instance leaves it meaningless; reparenting and
+  reassigning are one operation.
+* An override of `getSiblingOrdinal()` must not **throw** for an instance it considers incomplete. Jakarta Validation
+  evaluates the constraints by calling it, so a throw aborts the pass — Hibernate Validator reports
+  `HV000090: Unable to access getSiblingOrdinal` and nothing else.
 * Do not put `@Column` on the marked parent member — Hibernate rejects the mapping.
+* The query helpers also throw `IllegalStateException` when a marked member is real but **no persistent attribute
+  maps it**, and `IllegalArgumentException` when the class is not an entity of that persistence unit.
+* `__SelfReferencingConstants.MIN_DEPTH` and `__SelfReferencingOrdinalConstants.MIN_ORDINAL` are declared and **read
+  by nothing**; the constraints are still written `@PositiveOrZero`.
 
 ## `jinahya-persistence-more` — attribute enums
 
@@ -92,6 +116,50 @@ What each module deliberately does not do, and where the sharp edges are. Nothin
   component; a test pins that.
 * `rgbToHsl` yields hue `0.0` for an achromatic colour, where the spec's sample code yields `NaN`.
 * sRGB → CMYK has no normative source; `rgbToCmyk` defines its own contract.
+
+## `jinahya-persistence-more` — temporal intervals
+
+* **`[start, end)` is fixed.** There is no per-row bound type, and no way to write a closed upper bound. Where the
+  bound genuinely varies row to row, that is what [[Ordered Ranges]] is for.
+* **No overlap and no adjacency**, anywhere. Those are questions about a pair of rows, and a pair of rows is the
+  database's to compare.
+* **The order of the two points is not validated** — the `@AssertTrue` this class used to carry is gone. A reversed
+  interval is inert under containment but *not* under overlap, and widens `MIN`/`MAX` silently. Enforce it with a
+  `CHECK` constraint if you want it enforced.
+* **No `equals` / `hashCode`.** Both columns are mutable and neither is an identifier.
+* An entity extending one of these **should declare `@Access(AccessType.FIELD)` itself** — Hibernate infers it,
+  EclipseLink does not, and EclipseLink fails with an NPE on an `@Embeddable` whose mapped-superclass chain has a
+  link without one.
+* A `@MappedSuperclass` is inherited once, so **one interval per entity**; a second needs the `@Embeddable` form.
+* `intervalStart` / `intervalEnd` **cannot be renamed** — only their columns can, via `@AttributeOverride`.
+* **No class for `ZonedDateTime`** (the zone does not survive the column) or **`OffsetTime`** (there is no column to
+  aim at). Both would fail quietly, which is why neither exists.
+* `__MappedLocalTimeInterval`'s axis **does not wrap**: a span across midnight is two rows.
+* `__MappedLocalDateTimeInterval` measures elapsed nanoseconds **as though no daylight-saving transition happened**.
+* `__MappedYearMonthInterval` must keep its `@Convert` — unconverted, `YearMonth` lands in the column **as bytes**.
+* A coarse bound is a claim, not a rounding: widening a date to fit `__MappedYearInterval` **throws the day away**.
+* `java.util.Date` and `Calendar` have no interval, and cannot: `@Temporal` is deprecated since 3.2 and cannot reach
+  the two attributes in any case.
+
+## `jinahya-persistence-more` — ordered ranges
+
+* **The columns are text, so the database no longer validates the values.** That is the price of carrying the bound
+  type as data, and it is the whole reason to prefer [[Temporal Intervals]] where the bound type is uniform.
+* **`encode` must be order-preserving and prefix-free, and nothing checks it.** A subclass which breaks either makes
+  every predicate answer the wrong rows, silently. Fixed-width ISO forms are free; numbers need a fixed width *and* a
+  sign scheme; a variable-width form — `Year.toString()`, `Duration.toString()` — cannot be used at all.
+* **The column must be `VARCHAR`, not `CHAR`.** Blank padding moves the marker off the last position; PostgreSQL and
+  Oracle then fail loudly, MySQL strips the padding and survives — so the same schema works on one database and not
+  another.
+* **The collation must be binary or deterministic** (`COLLATE "C"`, a `_bin` collation). Everything here compares by
+  UTF-16 code unit, and a case-insensitive or locale-aware collation is a correctness bug for these columns. Even a
+  binary collation orders by code point, which inverts against UTF-16 above the surrogate block.
+* The **character set** is a separate decision and the one which loses data: MySQL's `utf8` cannot hold a
+  supplementary character; `utf8mb4` can.
+* **The lower half of a containment cannot be a plain comparison** — `(` sorts before `[`, where a closed lower bound
+  starts earlier. It needs the recheck shown on the page.
+* `java.time.Period` cannot be a range endpoint: it is not `Comparable`.
+* The access-type, one-per-entity and attribute-name limits are the same as for temporal intervals above.
 
 ## `jinahya-persistence-crypto`
 

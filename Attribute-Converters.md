@@ -5,7 +5,8 @@
 **Dependencies (all `provided`):** `jakarta.persistence-api`, `jakarta.validation-api`, `org.jspecify:jspecify`
 
 Building blocks for `jakarta.persistence.AttributeConverter`. The rest of this module is described in
-[[Attribute Enums]], [[Self-Referencing Entities]] and [[Colour Mapped Superclasses]].
+[[Attribute Enums]], [[Self-Referencing Entities]], [[Colour Mapped Superclasses]], [[Temporal Intervals]] and
+[[Ordered Ranges]].
 
 > **Moved in 0.5.5.** Every converter left `com.github.jinahya.persistence.more` for `…more.converter`, and
 > `__StringAttributeConverter` became an interface. See [Upgrading to 0.5.5](#upgrading-to-055) at the bottom.
@@ -17,11 +18,12 @@ A converter is pinned by two independent things, and the package keeps them apar
 | Axis | Type | Fixes | Leaves open |
 | --- | --- | --- | --- |
 | column | `__StringAttributeConverter<X>` | the column is a `String` | the attribute |
+| column | `__LongAttributeConverter<X>` | the column is one integral number — a `BIGINT` | the attribute |
 | attribute | `__NumberAttributeConverter<X extends Number, Y>` | the attribute is a `Number` | the column |
 | attribute | `__BooleanAttributeConverter<Y>` | the attribute is a `Boolean` | the column |
 | attribute | `__BooleanYnAttributeConverter<Y>` | a `Boolean` stored as a legacy yes/no flag | the column type |
 
-All four are interfaces carrying nothing, so a converter pinned on both axes implements one of each and still has its
+All five are interfaces carrying nothing, so a converter pinned on both axes implements one of each and still has its
 single inheritance to spend elsewhere:
 
 ```java
@@ -132,6 +134,69 @@ and independent of any database's interval type.
 valid `Duration` (of 48 hours) *and* a valid `Period` (of two days), and the two are not the same amount across a
 daylight-saving boundary — so a column alone does not say which type wrote it. The attribute's declared type is what
 settles it. Pick the converter which matches the attribute.
+
+## Dates and times as numbers
+
+*New in `0.5.5`.* `__TemporalAccessorLongAttributeConverter` stores a `java.time` value as **the one integral
+coordinate its own type is measured by** — a count of nanoseconds since midnight, a count of days since the epoch —
+so the column is compact, exact to the last digit the type carries, and identical on every database, which a `TIME`
+or `TIMESTAMP` column is not.
+
+Where the text form defaults both directions for every type it serves, this one cannot: `java.time` spells every type
+with `toString()` and reads it back with `parse(CharSequence)`, and there is no such pair for numbers. Each type is
+measured by a coordinate of its own, under its own name, and nothing declares them in common — so a subclass names
+the two functions, and no reflection is involved.
+
+`__TemporalAccessorLongAttributeConverters` holds **two**, and the shortness of the list is the point:
+
+| Concrete converter | Column holds | Round trip |
+| --- | --- | --- |
+| `OfLocalTime` | `toNanoOfDay()` — `0` at midnight, `86,399,999,999,999` at `LocalTime.MAX` | `ofNanoOfDay(long)`, exact to the nanosecond |
+| `OfLocalDate` | `toEpochDay()` — `0` on 1970-01-01, negative before it | `ofEpochDay(long)`, exact |
+
+Both need a `BIGINT` — the first certainly, the second for its full range, though every date up to the year 9999 fits
+an `INTEGER` with room to spare.
+
+**`OfLocalTime` is the one which solves a real portability problem.** Oracle has no `TIME` type at all, and a
+`LocalTime` lands there in a `TIMESTAMP` carrying a dummy date; elsewhere the column keeps whole seconds by default,
+since `@Column`'s `secondPrecision` defaults to storing no fractional seconds and not every provider and dialect
+honour a different value. An exact 64-bit integer column exists on every database — Oracle spells it `number(19,0)` —
+and it holds the full precision. `OfLocalDate` is *not* a workaround: a `DATE` column has no portability problem to
+solve. Use it where a schema already counts days, or where the arithmetic wanted is subtraction rather than a date
+function.
+
+### Why the list is only two long
+
+The encoding has to be both **increasing** and **lossless**, and few types have one that is.
+
+* `LocalDateTime` is a *pair* rather than a coordinate. Flattening it needs an epoch chosen from outside the type,
+  and the obvious flattening — `epochDay` scaled up plus `nanoOfDay` — overflows a `long` outside roughly 1678 to
+  2262. A schema which wants it numeric should say which epoch and which scale it means, in its own converter.
+* `Instant` has `toEpochMilli()`, which is increasing and is **not** lossless: it drops everything below a
+  millisecond. An `Instant` column also has nothing wrong with it on any database, which is the other half of the
+  reason.
+* `OffsetDateTime` and `ZonedDateTime` carry an offset or a zone, which no single number holds alongside the moment.
+
+**Order** matters because a column of these is stored to be compared — `start <= :t AND end > :t` against an ordinary
+index — and an encoding which reorders anything makes every such comparison wrong, silently. A packed decimal such as
+`20260920` happens to hold; an encoding which puts a component in front of a more significant one does not.
+
+### Amounts of time as numbers
+
+`__TemporalAmountLongAttributeConverters` holds exactly one, `OfDuration`, and the reason there is only one is the
+whole content of the class: `TemporalAmount` has two implementations in `java.time`, and only `Duration` can be
+reduced to a number that orders.
+
+The column holds `Duration.toNanos()`, and `Duration.ofNanos(long)` reads it back exactly, negative durations
+included. A longer duration is a larger number and a negative one a smaller, which is the same order
+`Duration.compareTo` gives.
+
+**The range is ±292 years, and passing it throws.** `toNanos()` raises an `ArithmeticException` where the value does
+not fit a `long`, so a duration measured in centuries cannot use this converter. That is the price of one ordered
+column, and it is the right trade for every duration a schema is likely to hold — an SLA, a session length, a billing
+increment. Where the value can be that large and does not have to be compared,
+`__TemporalAmountStringAttributeConverters.OfDuration` stores any `Duration` at all. The column has to be a `BIGINT`:
+one second is already `1,000,000,000`.
 
 ## Yes-or-no flags — `__BooleanYnAttributeConverters`
 

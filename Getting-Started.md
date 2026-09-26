@@ -150,7 +150,48 @@ public class Category implements __SelfReferencing<Category> {
 ```
 
 An entity whose own accessor already comes out as `getHierarchyParent()` implements the interface directly and never
-goes near reflection. See [[Self-Referencing Entities]].
+goes near reflection. Where the children of an instance are a *sequence* rather than a set, implement
+`__SelfReferencingOrdered` instead and mark the ordinal member too — and then the roots come back in order with
+nothing to pass:
+
+```java
+final List<Category> roots =
+        __SelfReferencingOrderedQueryUtils.selectRoots(entityManager, Category.class, Stream::toList);
+```
+
+See [[Self-Referencing Entities]].
+
+## Bound something by a period of time
+
+```java
+@Access(AccessType.FIELD)                    // Hibernate infers this; EclipseLink requires it
+@Entity
+@Table(name = "subscription")
+public class Subscription extends __MappedLocalDateInterval {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+}
+```
+
+```java
+final var s = new Subscription();
+s.setIntervalStart(LocalDate.of(2026, 1, 1));
+s.setIntervalEnd(LocalDate.of(2026, 4, 1));   // exclusive, always
+
+s.toString();                                 // [2026-01-01, 2026-04-01)
+s.getTemporalAmount();                        // P3M
+s.lengthIn(ChronoUnit.DAYS);                  // OptionalLong[90]
+```
+
+Two real `DATE` columns, either of them nullable for an open end, and the containment query is
+`interval_start <= :t AND (interval_end IS NULL OR interval_end > :t)`. There is a class per `java.time` point type.
+See [[Temporal Intervals]].
+
+Where the bound type varies row to row — a histogram whose last bin has to be closed, a column fed from a PostgreSQL
+range — [[Ordered Ranges]] carries it as data instead, at the cost of text columns and an encoding you have to get
+right.
 
 ## Map a colour
 

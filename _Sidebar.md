@@ -8,6 +8,8 @@
 * [[Attribute Converters]]
 * [[Attribute Enums]]
 * [[Colour Mapped Superclasses]]
+* [[Temporal Intervals]]
+* [[Ordered Ranges]]
 * [[Self-Referencing Entities]]
 * [[Attribute Encryption]]
 * [[Test Support]]
